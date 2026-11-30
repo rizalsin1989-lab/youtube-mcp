@@ -1,9 +1,13 @@
-name: Create Amazing Facts Short
+
+name: Amazing Facts Shorts
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "30 4 * * *"
+    - cron: "30 3 * * *"
+
+permissions:
+  contents: read
 
 jobs:
   create-short:
@@ -18,17 +22,26 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install libraries
+      - name: Install dependencies
         run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core
           pip install pillow edge-tts
 
       - name: Create video
         run: |
-          python script.py
+          python amazing_facts.py
 
-      - name: Save video
+      - name: Check video
+        run: |
+          ls -lh output/
+          ffprobe -v error -show_entries format=duration \
+            -of default=noprint_wrappers=1 \
+            output/amazing_facts_short.mp4
+
+      - name: Save MP4 video
         uses: actions/upload-artifact@v4
         with:
-          name: Amazing-Facts-Short
-          path: output/*.mp4
+          name: Amazing-Facts-Short-VIDEO
+          path: output/amazing_facts_short.mp4
           if-no-files-found: error
