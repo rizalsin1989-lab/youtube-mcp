@@ -23,8 +23,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install libraries
-        run: |
-          pip install pillow edge-tts
+        run: |                    pip install pillow edge-tts
 
       - name: Create video
         run: |
