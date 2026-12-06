@@ -32,6 +32,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install pillow edge-tts google-auth google-api-python-client
 
+      - name: Validate Google OAuth and YouTube channel
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: python oauth_check.py
+
       - name: Generate and upload Hindi mythology Short
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
