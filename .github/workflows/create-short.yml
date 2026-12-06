@@ -1,5 +1,4 @@
-
-name: Amazing Facts Shorts
+name: Create and Upload YouTube Short
 
 on:
   workflow_dispatch:
@@ -10,100 +9,40 @@ permissions:
   contents: read
 
 jobs:
-  create-short:
+  create-and-upload:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
-      - name: Get repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Install dependencies
+      - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core
-          pip install pillow edge-tts
 
-      - name: Create Amazing Facts video
+      - name: Install Python dependencies
         run: |
-          mkdir -p output
-          cat > create_video.py <<'PY'
-          import asyncio
-          import os
-          import textwrap
-          import subprocess
-          from PIL import Image, ImageDraw, ImageFont
-          import edge_tts
+          python -m pip install --upgrade pip
+          pip install pillow edge-tts google-auth google-api-python-client
 
-          facts = [
-              "ऑक्टोपस के तीन दिल होते हैं।",
-              "शहद हजारों साल तक खराब नहीं होता।",
-              "सूर्य की रोशनी पृथ्वी तक पहुंचने में लगभग 8 मिनट लेती है।",
-              "मानव शरीर में लगभग 206 हड्डियां होती हैं।",
-              "अंतरिक्ष में आवाज यात्रा नहीं कर सकती।"
-          ]
+      - name: Generate and upload Short
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: python amazing_facts.py
 
-          async def main():
-              os.makedirs("output", exist_ok=True)
-
-              narration = "आज जानिए पांच अद्भुत तथ्य। " + " ".join(facts)
-              voice = edge_tts.Communicate(
-                  narration, "hi-IN-MadhurNeural"
-              )
-              await voice.save("output/voice.mp3")
-
-              font_path = "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf"
-              font = ImageFont.truetype(font_path, 65)
-              small = ImageFont.truetype(font_path, 42)
-
-              for i, fact in enumerate(facts):
-                  img = Image.new("RGB", (1080, 1920), (15, 20, 55))
-                  draw = ImageDraw.Draw(img)
-
-                  draw.text((540, 250), "AMAZING FACTS",
-                            font=small, fill="yellow", anchor="mm")
-
-                  lines = textwrap.wrap(fact, width=18)
-                  y = 850 - len(lines) * 50
-
-                  for line in lines:
-                      draw.text((540, y), line, font=font,
-                                fill="white", anchor="mm")
-                      y += 120
-
-                  draw.text((540, 1650), f"FACT {i+1}/5",
-                            font=small, fill="yellow", anchor="mm")
-
-                  img.save(f"output/slide_{i:02d}.png")
-
-              subprocess.run([
-                  "ffmpeg", "-y", "-framerate", "1/5",
-                  "-i", "output/slide_%02d.png",
-                  "-c:v", "libx264", "-pix_fmt", "yuv420p",
-                  "output/video.mp4"
-              ], check=True)
-
-              subprocess.run([
-                  "ffmpeg", "-y",
-                  "-i", "output/video.mp4",
-                  "-i", "output/voice.mp3",
-                  "-c:v", "copy", "-c:a", "aac",
-                  "-shortest",
-                  "output/amazing_facts_short.mp4"
-              ], check=True)
-
-          asyncio.run(main())
-          PY
-
-          python create_video.py
-
-      - name: Save video
+      - name: Save generated video
+        if: always() && hashFiles('output/amazing_facts_short.mp4') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: Amazing-Facts-Short
+          name: amazing-facts-short
           path: output/amazing_facts_short.mp4
-          if-no-files-found: error
+          if-no-files-found: ignore
