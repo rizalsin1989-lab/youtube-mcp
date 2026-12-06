@@ -1,4 +1,4 @@
-name: Create and Upload YouTube Short
+name: Create and Upload Hindi Mythology Short
 
 on:
   workflow_dispatch:
@@ -32,17 +32,17 @@ jobs:
           python -m pip install --upgrade pip
           pip install pillow edge-tts google-auth google-api-python-client
 
-      - name: Generate and upload Short
+      - name: Generate and upload Hindi mythology Short
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-        run: python amazing_facts.py
+        run: python upload_short.py
 
       - name: Save generated video
-        if: always() && hashFiles('output/amazing_facts_short.mp4') != ''
+        if: always() && hashFiles('output/hanuman_katha_short.mp4') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: amazing-facts-short
+          name: hanuman-katha-short
           path: output/amazing_facts_short.mp4
           if-no-files-found: ignore
