@@ -44,5 +44,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: hanuman-katha-short
-          path: output/amazing_facts_short.mp4
+          path: output/hanuman_katha_short.mp4
           if-no-files-found: ignore
