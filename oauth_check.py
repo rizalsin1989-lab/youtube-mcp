@@ -3,11 +3,14 @@ import sys
 
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
-from googleapiclient.discovery import build
-from googleapiclient.errors import HttpError
 
-NAMES = ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")
-missing = [name for name in NAMES if not os.getenv(name)]
+REQUIRED = (
+    "YOUTUBE_CLIENT_ID",
+    "YOUTUBE_CLIENT_SECRET",
+    "YOUTUBE_REFRESH_TOKEN",
+)
+
+missing = [key for key in REQUIRED if not os.getenv(key)]
 if missing:
     print("OAUTH_SETUP_ERROR: Missing GitHub Actions secret(s): " + ", ".join(missing))
     sys.exit(2)
@@ -22,23 +25,26 @@ try:
         scopes=["https://www.googleapis.com/auth/youtube.upload"],
     )
     credentials.refresh(Request())
-    youtube = build("youtube", "v3", credentials=credentials, cache_discovery=False)
-    response = youtube.channels().list(part="snippet", mine=True).execute()
-    channels = response.get("items", [])
-    if not channels:
-        raise RuntimeError("OAuth worked, but this Google account has no YouTube channel.")
-    print("OAUTH_OK: connected to YouTube channel: " + channels[0]["snippet"]["title"])
-except HttpError as exc:
-    status = getattr(exc.resp, "status", "unknown")
-    print(f"OAUTH_API_ERROR: YouTube API returned HTTP {status}. Check YouTube Data API v3 and channel access.")
-    sys.exit(3)
+
+    if not credentials.valid or not credentials.token:
+        raise RuntimeError("Google did not return a valid access token.")
+
+    granted = credentials.granted_scopes or []
+    upload_scope = "https://www.googleapis.com/auth/youtube.upload"
+    if granted and upload_scope not in granted:
+        print("OAUTH_SCOPE_ERROR: Refresh token does not include youtube.upload permission.")
+        print("Reconnect OAuth and grant YouTube upload access, then update YOUTUBE_REFRESH_TOKEN.")
+        sys.exit(5)
+
+    print("OAUTH_OK: Google refresh token accepted; access token created.")
+    print("Next step will verify YouTube upload permission by uploading the Short.")
 except Exception as exc:
-    message = str(exc)
-    # Avoid printing credential values or token response bodies.
-    if "invalid_grant" in message.lower():
-        print("OAUTH_TOKEN_ERROR: Refresh token is invalid, expired, revoked, or belongs to a different OAuth client. Generate a fresh refresh token.")
-    elif "invalid_client" in message.lower():
-        print("OAUTH_CLIENT_ERROR: Client ID and Client Secret do not match the OAuth client that created this refresh token.")
+    message = str(exc).lower()
+    if "invalid_grant" in message:
+        print("OAUTH_TOKEN_ERROR: Refresh token is invalid, expired, revoked, or belongs to another OAuth client.")
+        print("Generate a fresh refresh token using the same Client ID and Client Secret.")
+    elif "invalid_client" in message:
+        print("OAUTH_CLIENT_ERROR: Client ID and Client Secret do not match the OAuth client.")
     else:
-        print("OAUTH_CHECK_FAILED: " + type(exc).__name__ + ". Check OAuth client, refresh token, consent screen, and YouTube Data API v3.")
+        print("OAUTH_CHECK_FAILED: " + type(exc).__name__ + ". Check OAuth credentials and consent-screen setup.")
     sys.exit(4)
