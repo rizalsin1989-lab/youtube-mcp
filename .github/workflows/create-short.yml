@@ -1,18 +1,15 @@
-name: Create and Upload Hindi Mythology Short
+name: Knowledge Reels - Safe Preview Only
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "30 3 * * *"
 
 permissions:
   contents: read
 
 jobs:
-  create-and-upload:
+  generate-preview:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -30,26 +27,15 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pillow edge-tts google-auth google-api-python-client
+          pip install pillow edge-tts
 
-      - name: Validate Google OAuth and YouTube channel
-        env:
-          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
-          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-        run: python oauth_check.py
+      - name: Generate preview video only
+        run: python server.py
 
-      - name: Generate and upload Hindi mythology Short
-        env:
-          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
-          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-        run: python upload_short.py
-
-      - name: Save generated video
+      - name: Save preview MP4
         if: always() && hashFiles('output/hanuman_katha_short.mp4') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: hanuman-katha-short
+          name: knowledge-reels-preview
           path: output/hanuman_katha_short.mp4
-          if-no-files-found: ignore
+          if-no-files-found: error
