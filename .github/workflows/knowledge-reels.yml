@@ -1,0 +1,45 @@
+name: Knowledge Reels - Free Cloud Video Factory
+
+on:
+  workflow_dispatch:
+  # Optional daily run at 03:30 UTC (09:00 India time).
+  # Uncomment only after the first successful manual test.
+  # schedule:
+  #   - cron: "30 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  make-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Get project files
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg and Hindi fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install free Python packages
+        run: |
+          python -m pip install --upgrade pip
+          pip install pillow edge-tts
+
+      - name: Create Hindi GK quiz video
+        run: python make_quiz.py
+
+      - name: Save video for mobile review
+        uses: actions/upload-artifact@v4
+        with:
+          name: Knowledge-Reels-GK-Quiz
+          path: output/Knowledge-Reels-GK-Quiz.mp4
+          if-no-files-found: error
+          retention-days: 7
