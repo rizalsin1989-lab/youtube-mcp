@@ -1,6 +1,9 @@
 name: Knowledge Reels - Free Cloud Video Factory
 
 on:
+  push:
+    branches:
+      - knowledge-reels-cloud
   workflow_dispatch:
   # Optional daily run at 03:30 UTC (09:00 India time).
   # Uncomment only after the first successful manual test.
