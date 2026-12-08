@@ -84,7 +84,12 @@ async def make_voice(text, path):
     await communicate.save(str(path))
 
 def run(cmd):
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    result = subprocess.run(
+        cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True
+    )
+    if result.returncode:
+        print("FFmpeg error:", result.stderr[-8000:])
+        result.check_returncode()
 
 def make_clip(image_path, audio_path, output_path, pad_question=False):
     # Gentle moving zoom + a very quiet, original synthesized music bed.
@@ -131,7 +136,7 @@ async def main():
 
     concat = OUT / "concat.txt"
     concat.write_text(
-        "".join(f"file '{p.resolve()}'\\n" for p in segments),
+        "\n".join(f"file '{p.resolve()}'" for p in segments) + "\n",
         encoding="utf-8",
     )
     final = OUT / "Knowledge-Reels-GK-Quiz.mp4"
