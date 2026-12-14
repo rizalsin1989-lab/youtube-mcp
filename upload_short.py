@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 from pathlib import Path
@@ -7,7 +8,7 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-VIDEO_PATH = Path("output/hanuman_katha_short.mp4")
+VIDEO_PATH = Path("output/short.mp4")
 REQUIRED = (
     "YOUTUBE_CLIENT_ID",
     "YOUTUBE_CLIENT_SECRET",
@@ -38,16 +39,13 @@ def main():
 
     youtube = build("youtube", "v3", credentials=credentials, cache_discovery=False)
 
+    meta = json.loads(Path("output/meta.json").read_text(encoding="utf-8"))
     metadata = {
         "snippet": {
-            "title": "हनुमान जी को बजरंगबली क्यों कहा जाता है? | Hanuman Katha #Shorts",
-            "description": (
-                "हनुमान जी की शक्ति, भक्ति और साहस की प्रेरक पौराणिक कथा।\n"
-                "ऐसी ही हिंदी पौराणिक कथाओं के लिए चैनल को Subscribe करें।\n\n"
-                "#Hanuman #HanumanKatha #HindiStories #Shorts"
-            ),
-            "tags": ["Hanuman", "Hanuman Katha", "Hindi Mythology", "Hindi Stories", "Shorts"],
-            "categoryId": "22",
+            "title": meta["title"],
+            "description": meta["description"],
+            "tags": meta["tags"],
+            "categoryId": "27",
         },
         "status": {
             "privacyStatus": os.getenv("YOUTUBE_PRIVACY_STATUS", "private"),

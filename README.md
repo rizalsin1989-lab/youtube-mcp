@@ -1,6 +1,6 @@
 # Hindi Mythology YouTube Shorts Automation
 
-This repository makes a Hindi Hanuman-katha Short and uploads it to YouTube only after you approve it.
+This repository makes Hindi mythology and history Shorts and uploads it to YouTube only after you approve it.
 
 ## One-time Google OAuth setup
 
@@ -31,7 +31,7 @@ All three values must belong to the same OAuth client. Do not paste any of these
 2. Open the finished run, download **review-video** and watch it.
 3. Only if you approve: Actions -> **2. Upload Approved Short** -> Run workflow. Enter the run number from step 2, type `YES`, choose visibility (default: private).
 
-There is no scheduled run.
+Scripts, titles and descriptions are in `topics.py`. There is no scheduled run.
 
 ## Login errors
 

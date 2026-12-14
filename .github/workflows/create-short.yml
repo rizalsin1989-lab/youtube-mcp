@@ -3,6 +3,17 @@ name: "1. Make Short for Review"
 # Manual only. Makes the video and saves it for review. Never uploads to YouTube.
 on:
   workflow_dispatch:
+    inputs:
+      topic:
+        description: "Topic (auto = next topic every time)"
+        type: choice
+        options: [auto, hanuman, ganesh, eklavya, neelkanth, ashoka, chanakya]
+        default: auto
+      voice:
+        description: "Voice"
+        type: choice
+        options: [male, female]
+        default: male
 
 permissions:
   contents: read
@@ -23,10 +34,13 @@ jobs:
       - name: Install Python dependencies
         run: pip install pillow edge-tts
       - name: Generate video
+        env:
+          TOPIC: ${{ inputs.topic }}
+          VOICE: ${{ inputs.voice }}
         run: python server.py
       - name: Save video for review
         uses: actions/upload-artifact@v4
         with:
           name: review-video
-          path: output/hanuman_katha_short.mp4
+          path: output/
           if-no-files-found: error
