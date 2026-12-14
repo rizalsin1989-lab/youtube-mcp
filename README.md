@@ -1,6 +1,6 @@
 # Hindi Mythology YouTube Shorts Automation
 
-This repository generates a Hindi Hanuman-katha Short and uploads it to the YouTube channel using Google OAuth 2.0.
+This repository makes a Hindi Hanuman-katha Short and uploads it to YouTube only after you approve it.
 
 ## One-time Google OAuth setup
 
@@ -25,12 +25,14 @@ This repository generates a Hindi Hanuman-katha Short and uploads it to the YouT
 
 All three values must belong to the same OAuth client. Do not paste any of these values into source code, issues, or chat.
 
-## Test OAuth
+## Make, review, upload
 
-Run the GitHub Actions workflow named **Create and Upload Hindi Mythology Short** using **Run workflow**. The first job step runs `python oauth_check.py`, which refreshes the token and checks access to the YouTube channel without uploading a video. If it reports `OAUTH_OK`, OAuth is working. The next step generates and uploads the Short.
+1. Actions -> **1. Make Short for Review** -> Run workflow. Nothing is uploaded.
+2. Open the finished run, download **review-video** and watch it.
+3. Only if you approve: Actions -> **2. Upload Approved Short** -> Run workflow. Enter the run number from step 2, type `YES`, choose visibility (default: private).
+
+There is no scheduled run.
+
+## Login errors
 
 If the token reports `invalid_grant`, generate a fresh refresh token using the same Client ID and Client Secret, then replace the GitHub secret. If the consent screen is still in Testing, the refresh token may expire after 7 days.
-
-## Scheduled run
-
-The workflow is scheduled for 03:30 UTC (09:00 India Standard Time).

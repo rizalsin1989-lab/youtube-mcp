@@ -1,0 +1,54 @@
+name: "2. Upload Approved Short"
+
+# Manual only. Uploads exactly the video that was reviewed.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run number from the URL of the reviewed video (.../actions/runs/NUMBER)"
+        required: true
+      approve:
+        description: "Type YES after watching the video"
+        required: true
+      privacy:
+        description: "YouTube visibility"
+        type: choice
+        options: [private, unlisted, public]
+        default: private
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  upload:
+    if: inputs.approve == 'YES'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Python dependencies
+        run: pip install google-auth google-api-python-client requests
+      - name: Get the reviewed video
+        uses: actions/download-artifact@v4
+        with:
+          name: review-video
+          path: output
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Check YouTube login
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: python oauth_check.py
+      - name: Upload to YouTube
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_PRIVACY_STATUS: ${{ inputs.privacy }}
+        run: python upload_short.py

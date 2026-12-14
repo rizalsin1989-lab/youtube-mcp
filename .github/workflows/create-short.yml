@@ -1,55 +1,32 @@
-name: Create and Upload Hindi Mythology Short
+name: "1. Make Short for Review"
 
+# Manual only. Makes the video and saves it for review. Never uploads to YouTube.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "30 3 * * *"
 
 permissions:
   contents: read
 
 jobs:
-  create-and-upload:
+  make:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
       - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core
-
       - name: Install Python dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install pillow edge-tts google-auth google-api-python-client
-
-      - name: Validate Google OAuth and YouTube channel
-        env:
-          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
-          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-        run: python oauth_check.py
-
-      - name: Generate and upload Hindi mythology Short
-        env:
-          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
-          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-        run: python upload_short.py
-
-      - name: Save generated video
-        if: always() && hashFiles('output/hanuman_katha_short.mp4') != ''
+        run: pip install pillow edge-tts
+      - name: Generate video
+        run: python server.py
+      - name: Save video for review
         uses: actions/upload-artifact@v4
         with:
-          name: hanuman-katha-short
+          name: review-video
           path: output/hanuman_katha_short.mp4
-          if-no-files-found: ignore
+          if-no-files-found: error

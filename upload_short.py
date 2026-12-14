@@ -1,4 +1,3 @@
-import asyncio
 import os
 import sys
 from pathlib import Path
@@ -8,8 +7,6 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-from server import main as generate_hanuman_short
-
 VIDEO_PATH = Path("output/hanuman_katha_short.mp4")
 REQUIRED = (
     "YOUTUBE_CLIENT_ID",
@@ -17,16 +14,13 @@ REQUIRED = (
     "YOUTUBE_REFRESH_TOKEN",
 )
 
-async def main():
+def main():
     missing = [key for key in REQUIRED if not os.getenv(key)]
     if missing:
         raise RuntimeError("Missing GitHub Actions secrets: " + ", ".join(missing))
 
-    print("VIDEO_GENERATION_START")
-    await generate_hanuman_short()
-
     if not VIDEO_PATH.is_file() or VIDEO_PATH.stat().st_size == 0:
-        raise RuntimeError(f"Video generation did not create {VIDEO_PATH}")
+        raise RuntimeError(f"Reviewed video not found: {VIDEO_PATH}")
 
     print(f"VIDEO_READY: {VIDEO_PATH} ({VIDEO_PATH.stat().st_size} bytes)")
 
@@ -56,7 +50,7 @@ async def main():
             "categoryId": "22",
         },
         "status": {
-            "privacyStatus": os.getenv("YOUTUBE_PRIVACY_STATUS", "public"),
+            "privacyStatus": os.getenv("YOUTUBE_PRIVACY_STATUS", "private"),
             "selfDeclaredMadeForKids": False,
         },
     }
@@ -91,7 +85,7 @@ async def main():
 
 if __name__ == "__main__":
     try:
-        asyncio.run(main())
+        main()
     except Exception as exc:
         # Do not print credential values or raw token responses into Actions logs.
         print("UPLOAD_FAILED: " + type(exc).__name__ + ": " + str(exc)[:500])
