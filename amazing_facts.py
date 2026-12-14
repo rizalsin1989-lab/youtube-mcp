@@ -1,9 +1,12 @@
-"""Backward-compatible entry point for the cinematic review-video generator.
+"""Legacy entry point for Knowledge Reels' cinematic Amazing Facts generator.
 
-The active GitHub Actions workflow runs server.py directly. This legacy filename
-now delegates to that same safe pipeline and never uploads to YouTube.
+The GitHub Actions workflow runs server.py directly. This file remains available
+for manual runs and defaults to the Amazing Facts episode. It never uploads.
 """
 import asyncio
+import os
+
+os.environ.setdefault("TOPIC", "facts")
 
 from server import main
 
