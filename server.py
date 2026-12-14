@@ -108,6 +108,24 @@ def duration(path):
     ]))
 
 
+def create_scene_sfx(path, seconds, kind):
+    """Generate original, royalty-free sound accents locally with FFmpeg."""
+    seconds = max(0.8, seconds)
+    if kind == "rumble":
+        source = f"anoisesrc=color=pink:sample_rate=48000:duration={seconds:.3f}"
+        filt = "lowpass=f=190,volume=0.24,afade=t=in:st=0:d=0.25"
+    elif kind == "metal":
+        source = f"sine=frequency=420:sample_rate=48000:duration={seconds:.3f}"
+        filt = "lowpass=f=900,volume=0.10,afade=t=in:st=0:d=0.03,afade=t=out:st=0.25:d=0.55"
+    else:
+        source = f"anoisesrc=color=white:sample_rate=48000:duration={seconds:.3f}"
+        filt = "highpass=f=650,lowpass=f=7000,volume=0.075,afade=t=in:st=0:d=0.18,afade=t=out:st=0.35:d=0.55"
+    subprocess.run([
+        "ffmpeg", "-y", "-f", "lavfi", "-i", source,
+        "-af", filt, "-t", f"{seconds:.3f}", "-ar", "48000", path
+    ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 async def main():
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(WORK, exist_ok=True)
@@ -126,6 +144,9 @@ async def main():
         await edge_tts.Communicate(text, voice, rate="-5%", volume="+0%").save(audio)
         make_cinematic_frame(text, i, len(slides), image, topic["title"])
         seconds = duration(audio) + 0.35
+        sfx = f"{WORK}/sfx_{i}.wav"
+        sfx_kind = "rumble" if i in (1, 2) else ("metal" if i == 4 else "whoosh")
+        create_scene_sfx(sfx, seconds, sfx_kind)
 
         # Slow push-in camera motion gives each designed scene movement.
         fade_out = max(0.4, seconds - 0.35)
@@ -141,8 +162,10 @@ async def main():
         )
         subprocess.run([
             "ffmpeg", "-y", "-loop", "1", "-framerate", "30", "-i", image,
-            "-i", audio, "-vf", video_filter,
-            "-af", f"afade=t=in:st=0:d=0.12,afade=t=out:st={max(0.1, seconds-0.20):.3f}:d=0.18,apad",
+            "-i", audio, "-i", sfx, "-vf", video_filter,
+            "-filter_complex",
+            f"[1:a]volume=0.22[sfx];[0:a]afade=t=in:st=0:d=0.12,afade=t=out:st={max(0.1, seconds-0.20):.3f}:d=0.18[voice];[voice][sfx]amix=inputs=2:duration=first:dropout_transition=0:weights=1 0.30[a]",
+            "-map", "0:v:0", "-map", "[a]",
             "-t", f"{seconds:.3f}", "-r", "30",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
@@ -163,23 +186,29 @@ async def main():
     ], check=True)
 
     final_video = f"{OUT}/short.mp4"
-    music = os.getenv("BACKGROUND_MUSIC", "")
-    if music and os.path.isfile(music):
-        # Use only a music file supplied by the repository owner.
-        subprocess.run([
-            "ffmpeg", "-y", "-i", silent_join, "-stream_loop", "-1", "-i", music,
-            "-filter_complex",
-            "[1:a]volume=0.10,afade=t=in:st=0:d=1.2[music];"
-            "[0:a][music]amix=inputs=2:duration=first:dropout_transition=2:weights=1 0.18[a]",
-            "-map", "0:v:0", "-map", "[a]", "-c:v", "copy",
-            "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart",
-            final_video
-        ], check=True)
-    else:
-        subprocess.run([
-            "ffmpeg", "-y", "-i", silent_join, "-c", "copy",
-            "-movflags", "+faststart", final_video
-        ], check=True)
+    # Original ambient cinematic bed: synthesized locally, no copyrighted track.
+    total_seconds = duration(silent_join)
+    music_a = f"{WORK}/music_a.wav"
+    subprocess.run([
+        "ffmpeg", "-y",
+        "-f", "lavfi", "-i", f"sine=frequency=110:sample_rate=48000:duration={total_seconds:.3f}",
+        "-f", "lavfi", "-i", f"sine=frequency=164.81:sample_rate=48000:duration={total_seconds:.3f}",
+        "-f", "lavfi", "-i", f"sine=frequency=220:sample_rate=48000:duration={total_seconds:.3f}",
+        "-filter_complex",
+        "[0:a]volume=0.030[a0];[1:a]volume=0.020[a1];[2:a]volume=0.012[a2];"
+        "[a0][a1][a2]amix=inputs=3:normalize=0,lowpass=f=650,"
+        "tremolo=f=0.12:d=0.18,afade=t=in:st=0:d=1.5,afade=t=out:st="
+        f"{max(0.2,total_seconds-1.8):.3f}:d=1.5[music]",
+        "-map", "[music]", "-ar", "48000", music_a
+    ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run([
+        "ffmpeg", "-y", "-i", silent_join, "-i", music_a,
+        "-filter_complex",
+        "[1:a]volume=0.75[music];[0:a][music]amix=inputs=2:duration=first:dropout_transition=2:weights=1 0.16[a]",
+        "-map", "0:v:0", "-map", "[a]", "-c:v", "copy",
+        "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart",
+        final_video
+    ], check=True)
 
     # Fail the workflow if the render is empty, malformed, or outside Shorts format.
     probe = subprocess.check_output([
