@@ -7,8 +7,8 @@ on:
       topic:
         description: "Choose the episode to generate"
         type: choice
-        options: [facts, auto, hanuman, ganesh, eklavya, neelkanth, ashoka, chanakya]
-        default: facts
+        options: [channel_tunnel_ep2, facts, auto, hanuman, ganesh, eklavya, neelkanth, ashoka, chanakya]
+        default: channel_tunnel_ep2
       voice:
         description: "Hindi narration voice"
         type: choice
