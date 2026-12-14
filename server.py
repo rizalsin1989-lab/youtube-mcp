@@ -128,14 +128,21 @@ async def main():
         seconds = duration(audio) + 0.35
 
         # Slow push-in camera motion gives each designed scene movement.
+        fade_out = max(0.4, seconds - 0.35)
         video_filter = (
-            "zoompan=z='min(zoom+0.00045,1.055)':"
+            "zoompan=z='min(zoom+0.00055,1.065)':"
             "x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
-            "d=1:s=1080x1920:fps=30,format=yuv420p"
+            "d=1:s=1080x1920:fps=30,"
+            "eq=contrast=1.10:saturation=1.16:gamma=0.98,"
+            "vignette=PI/5,noise=alls=2:allf=t,"
+            "fade=t=in:st=0:d=0.30,"
+            f"fade=t=out:st={fade_out:.3f}:d=0.35,"
+            "format=yuv420p"
         )
         subprocess.run([
             "ffmpeg", "-y", "-loop", "1", "-framerate", "30", "-i", image,
-            "-i", audio, "-vf", video_filter, "-af", "apad",
+            "-i", audio, "-vf", video_filter,
+            "-af", f"afade=t=in:st=0:d=0.12,afade=t=out:st={max(0.1, seconds-0.20):.3f}:d=0.18,apad",
             "-t", f"{seconds:.3f}", "-r", "30",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
@@ -148,20 +155,22 @@ async def main():
             f"file '{os.path.basename(clip)}'\n" for clip in clips
         )
 
-    # Join the scenes first; optional user-owned/licensed music is mixed below.
+    # Join scenes without re-encoding; narration remains clear and uninterrupted.
     silent_join = f"{WORK}/joined.mp4"
     subprocess.run([
         "ffmpeg", "-y", "-f", "concat", "-safe", "0",
         "-i", f"{WORK}/clips.txt", "-c", "copy", silent_join
     ], check=True)
 
-    music = os.getenv("BACKGROUND_MUSIC", "")
     final_video = f"{OUT}/short.mp4"
+    music = os.getenv("BACKGROUND_MUSIC", "")
     if music and os.path.isfile(music):
+        # Use only a music file supplied by the repository owner.
         subprocess.run([
             "ffmpeg", "-y", "-i", silent_join, "-stream_loop", "-1", "-i", music,
             "-filter_complex",
-            "[1:a]volume=0.12[music];[0:a][music]amix=inputs=2:duration=first:dropout_transition=2[a]",
+            "[1:a]volume=0.10,afade=t=in:st=0:d=1.2[music];"
+            "[0:a][music]amix=inputs=2:duration=first:dropout_transition=2:weights=1 0.18[a]",
             "-map", "0:v:0", "-map", "[a]", "-c:v", "copy",
             "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart",
             final_video
@@ -171,6 +180,20 @@ async def main():
             "ffmpeg", "-y", "-i", silent_join, "-c", "copy",
             "-movflags", "+faststart", final_video
         ], check=True)
+
+    # Fail the workflow if the render is empty, malformed, or outside Shorts format.
+    probe = subprocess.check_output([
+        "ffprobe", "-v", "error", "-select_streams", "v:0",
+        "-show_entries", "stream=width,height,r_frame_rate,codec_name",
+        "-of", "json", final_video
+    ], text=True)
+    video_info = json.loads(probe)["streams"][0]
+    if video_info.get("width") != W or video_info.get("height") != H:
+        raise RuntimeError(f"Unexpected video dimensions: {video_info}")
+    if video_info.get("codec_name") != "h264":
+        raise RuntimeError(f"Expected H.264 output, got: {video_info}")
+    if duration(final_video) < 10:
+        raise RuntimeError("Rendered video is unexpectedly short.")
 
     with open(f"{OUT}/meta.json", "w", encoding="utf-8") as handle:
         json.dump(topic, handle, ensure_ascii=False, indent=2)
