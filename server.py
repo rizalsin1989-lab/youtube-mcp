@@ -1,5 +1,6 @@
 import asyncio
 import json
+import math
 import os
 import subprocess
 
@@ -12,59 +13,99 @@ OUT = "output"
 WORK = "work"
 VOICES = {"male": "hi-IN-MadhurNeural", "female": "hi-IN-SwaraNeural"}
 W, H = 1080, 1920
-NAVY, DEEP = (8, 18, 48), (2, 6, 20)
-CYAN, WHITE = (0, 220, 255), (255, 255, 255)
 HINDI = "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf"
 LATIN = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 
-def wrap(draw, text, font, max_width):
+def font(path, size):
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"Required font not found: {path}")
+    return ImageFont.truetype(path, size)
+
+
+def wrap(draw, text, face, max_width):
     lines, line = [], ""
     for word in text.split():
-        test = f"{line} {word}".strip()
-        if line and draw.textlength(test, font=font) > max_width:
+        candidate = f"{line} {word}".strip()
+        if line and draw.textlength(candidate, font=face) > max_width:
             lines.append(line)
             line = word
         else:
-            line = test
-    return lines + [line]
+            line = candidate
+    return lines + ([line] if line else [])
 
 
-def make_slide(text, index, total, path):
+def make_cinematic_frame(text, index, total, path, title):
+    """Create a polished 9:16 cinematic motion-graphics frame; no paid image API."""
     img = Image.new("RGB", (W, H))
-    draw = ImageDraw.Draw(img)
-    for y in range(H):  # dark blue gradient
-        draw.line(
-            (0, y, W, y),
-            fill=tuple(int(a + (b - a) * y / H) for a, b in zip(NAVY, DEEP)),
-        )
+    px = img.load()
 
-    draw.text((W / 2, 200), "KNOWLEDGE REELS",
-              font=ImageFont.truetype(LATIN, 46), fill=CYAN, anchor="mm")
-    draw.line((340, 260, 740, 260), fill=CYAN, width=5)
+    # Deep blue-to-black gradient with a warm cinematic glow.
+    for y in range(H):
+        for x in range(W):
+            glow = max(0.0, 1.0 - math.sqrt(((x - 820) / 760) ** 2 + ((y - 520) / 900) ** 2))
+            glow2 = max(0.0, 1.0 - math.sqrt(((x - 180) / 900) ** 2 + ((y - 1450) / 850) ** 2))
+            t = y / H
+            px[x, y] = (
+                int(4 + 12 * (1 - t) + 28 * glow + 18 * glow2),
+                int(8 + 18 * (1 - t) + 20 * glow),
+                int(24 + 32 * (1 - t) + 38 * glow),
+            )
 
-    font = ImageFont.truetype(HINDI, 76)
-    lines = wrap(draw, text, font, 860)
-    step = 130
-    top = 900 - step * (len(lines) - 1) / 2
-    draw.rounded_rectangle(
-        (60, top - 120, W - 60, top + step * (len(lines) - 1) + 120),
-        radius=40, fill=(12, 30, 72), outline=CYAN, width=4)
-    for i, line in enumerate(lines):
-        draw.text((W / 2, top + i * step), line, font=font,
-                  fill=WHITE, anchor="mm")
+    draw = ImageDraw.Draw(img, "RGBA")
 
-    # progress bar
-    draw.rounded_rectangle((90, 1640, 990, 1660), radius=10, fill=(30, 50, 90))
-    draw.rounded_rectangle((90, 1640, 90 + 900 * (index + 1) / total, 1660),
-                           radius=10, fill=CYAN)
-    img.save(path)
+    # Film-style framing, soft light streaks and graphic rings.
+    draw.rectangle((0, 0, W, 76), fill=(0, 0, 0, 170))
+    draw.rectangle((0, H - 76, W, H), fill=(0, 0, 0, 170))
+    draw.ellipse((690, 210, 1190, 710), outline=(255, 184, 82, 90), width=5)
+    draw.ellipse((760, 280, 1120, 640), outline=(55, 210, 255, 70), width=3)
+    draw.line((70, 430, 1010, 300), fill=(255, 190, 95, 38), width=3)
+    draw.line((40, 1510, 1040, 1650), fill=(40, 210, 255, 34), width=4)
+
+    draw.text((W / 2, 160), "KNOWLEDGE REELS",
+              font=font(LATIN, 44), fill=(80, 225, 255, 255), anchor="mm")
+    draw.text((W / 2, 235), "CINEMATIC KNOWLEDGE",
+              font=font(LATIN, 22), fill=(255, 204, 130, 230), anchor="mm")
+    draw.rounded_rectangle((80, 320, 1000, 370), radius=24,
+                           fill=(255, 255, 255, 18),
+                           outline=(255, 255, 255, 55), width=2)
+    draw.text((W / 2, 345), f"EPISODE  {index + 1:02d}  /  {total:02d}",
+              font=font(LATIN, 21), fill=(235, 241, 255, 235), anchor="mm")
+
+    face = font(HINDI, 74 if len(text) < 65 else 64)
+    lines = wrap(draw, text, face, 850)
+    step = 126 if len(lines) <= 3 else 108
+    top = 930 - step * (len(lines) - 1) / 2
+    box_bottom = top + step * (len(lines) - 1) + 125
+    draw.rounded_rectangle((62, top - 125, 1018, box_bottom),
+                           radius=42, fill=(3, 12, 32, 205),
+                           outline=(73, 214, 255, 210), width=4)
+    draw.rounded_rectangle((82, top - 105, 96, box_bottom - 20),
+                           radius=7, fill=(255, 184, 82, 255))
+    for line_no, line in enumerate(lines):
+        draw.text((W / 2 + 3, top + line_no * step + 4), line,
+                  font=face, fill=(0, 0, 0, 180), anchor="mm", stroke_width=2)
+        draw.text((W / 2, top + line_no * step), line,
+                  font=face, fill=(255, 255, 255, 255), anchor="mm",
+                  stroke_width=1, stroke_fill=(20, 45, 80, 255))
+
+    draw.text((W / 2, 1515), title[:54],
+              font=font(HINDI, 30), fill=(255, 213, 145, 245), anchor="mm")
+    draw.rounded_rectangle((90, 1660, 990, 1680), radius=10,
+                           fill=(255, 255, 255, 38))
+    progress = 900 * (index + 1) / total
+    draw.rounded_rectangle((90, 1660, 90 + progress, 1680), radius=10,
+                           fill=(48, 213, 255, 255))
+    draw.text((W / 2, 1760), "सीखिए • जानिए • आगे बढ़िए",
+              font=font(HINDI, 34), fill=(225, 235, 255, 230), anchor="mm")
+    img.save(path, quality=95)
 
 
 def duration(path):
     return float(subprocess.check_output([
         "ffprobe", "-v", "error", "-show_entries", "format=duration",
-        "-of", "csv=p=0", path]))
+        "-of", "csv=p=0", path
+    ]))
 
 
 async def main():
@@ -73,36 +114,69 @@ async def main():
 
     topic = get_topic(os.getenv("TOPIC", "auto"),
                       int(os.getenv("GITHUB_RUN_NUMBER", "0")))
-    voice = VOICES[os.getenv("VOICE") or "male"]
+    voice = VOICES.get(os.getenv("VOICE", "male"), VOICES["male"])
     slides = topic["slides"]
-
-    # One clip per sentence, so the text on screen always matches the voice.
     clips = []
+
     for i, text in enumerate(slides):
         audio = f"{WORK}/voice_{i}.mp3"
-        image = f"{WORK}/slide_{i}.png"
+        image = f"{WORK}/scene_{i}.png"
         clip = f"{WORK}/clip_{i}.mp4"
-        await edge_tts.Communicate(text, voice, rate="-5%").save(audio)
-        make_slide(text, i, len(slides), image)
-        seconds = duration(audio) + 0.25
+
+        await edge_tts.Communicate(text, voice, rate="-5%", volume="+0%").save(audio)
+        make_cinematic_frame(text, i, len(slides), image, topic["title"])
+        seconds = duration(audio) + 0.35
+
+        # Slow push-in camera motion gives each designed scene movement.
+        video_filter = (
+            "zoompan=z='min(zoom+0.00045,1.055)':"
+            "x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+            "d=1:s=1080x1920:fps=30,format=yuv420p"
+        )
         subprocess.run([
             "ffmpeg", "-y", "-loop", "1", "-framerate", "30", "-i", image,
-            "-i", audio, "-af", "apad", "-t", f"{seconds:.3f}",
-            "-c:v", "libx264", "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-ar", "48000", "-ac", "2", clip,
+            "-i", audio, "-vf", video_filter, "-af", "apad",
+            "-t", f"{seconds:.3f}", "-r", "30",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+            "-shortest", clip
         ], check=True)
         clips.append(clip)
 
-    with open(f"{WORK}/clips.txt", "w") as f:
-        f.writelines(f"file '{os.path.basename(c)}'\n" for c in clips)
+    with open(f"{WORK}/clips.txt", "w", encoding="utf-8") as handle:
+        handle.writelines(
+            f"file '{os.path.basename(clip)}'\n" for clip in clips
+        )
+
+    # Join the scenes first; optional user-owned/licensed music is mixed below.
+    silent_join = f"{WORK}/joined.mp4"
     subprocess.run([
-        "ffmpeg", "-y", "-f", "concat", "-i", f"{WORK}/clips.txt",
-        "-c", "copy", "-movflags", "+faststart", f"{OUT}/short.mp4",
+        "ffmpeg", "-y", "-f", "concat", "-safe", "0",
+        "-i", f"{WORK}/clips.txt", "-c", "copy", silent_join
     ], check=True)
 
-    with open(f"{OUT}/meta.json", "w", encoding="utf-8") as f:
-        json.dump(topic, f, ensure_ascii=False, indent=2)
-    print("VIDEO READY:", topic["id"], duration(f"{OUT}/short.mp4"), "seconds")
+    music = os.getenv("BACKGROUND_MUSIC", "")
+    final_video = f"{OUT}/short.mp4"
+    if music and os.path.isfile(music):
+        subprocess.run([
+            "ffmpeg", "-y", "-i", silent_join, "-stream_loop", "-1", "-i", music,
+            "-filter_complex",
+            "[1:a]volume=0.12[music];[0:a][music]amix=inputs=2:duration=first:dropout_transition=2[a]",
+            "-map", "0:v:0", "-map", "[a]", "-c:v", "copy",
+            "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart",
+            final_video
+        ], check=True)
+    else:
+        subprocess.run([
+            "ffmpeg", "-y", "-i", silent_join, "-c", "copy",
+            "-movflags", "+faststart", final_video
+        ], check=True)
+
+    with open(f"{OUT}/meta.json", "w", encoding="utf-8") as handle:
+        json.dump(topic, handle, ensure_ascii=False, indent=2)
+
+    print("REVIEW VIDEO READY:", topic["id"], duration(final_video), "seconds")
+    print("No YouTube upload is performed. Review the MP4 artifact before publishing.")
 
 
 if __name__ == "__main__":
