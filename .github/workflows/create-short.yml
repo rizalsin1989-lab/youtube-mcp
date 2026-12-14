@@ -1,19 +1,19 @@
-name: "1. Make Short for Review"
+name: "1. Make Cinematic Short for Review"
 
-# Manual only. Makes the video and saves it for review. Never uploads to YouTube.
+# Manual only. Creates an MP4 artifact for review. Never uploads to YouTube.
 on:
   workflow_dispatch:
     inputs:
       topic:
-        description: "Topic (auto = next topic every time)"
+        description: "Choose the episode to generate"
         type: choice
-        options: [auto, hanuman, ganesh, eklavya, neelkanth, ashoka, chanakya]
-        default: auto
+        options: [facts, auto, hanuman, ganesh, eklavya, neelkanth, ashoka, chanakya]
+        default: facts
       voice:
-        description: "Voice"
+        description: "Hindi narration voice"
         type: choice
         options: [male, female]
-        default: male
+        default: female
 
 permissions:
   contents: read
@@ -33,14 +33,15 @@ jobs:
           sudo apt-get install -y ffmpeg fonts-noto-core
       - name: Install Python dependencies
         run: pip install pillow edge-tts
-      - name: Generate video
+      - name: Generate cinematic review video
         env:
           TOPIC: ${{ inputs.topic }}
           VOICE: ${{ inputs.voice }}
         run: python server.py
-      - name: Save video for review
+      - name: Save MP4 for review
         uses: actions/upload-artifact@v4
         with:
-          name: review-video
+          name: Knowledge-Reels-Cinematic-Review
           path: output/
           if-no-files-found: error
+          retention-days: 7
