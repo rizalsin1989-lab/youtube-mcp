@@ -1,9 +1,21 @@
 import json
 
 # Scripts, titles and descriptions live here. Add a new block to add a topic.
-OUTRO = "ऐसी ही कथाओं के लिए चैनल को सब्सक्राइब करें।"
+OUTRO = "ऐसी ही रोचक जानकारियों के लिए Knowledge Reels को सब्सक्राइब करें।"
 
 TOPICS = {
+    "facts": {
+        "title": "5 ऐसे Amazing Facts जो शायद आप नहीं जानते! #Shorts",
+        "slides": [
+            "क्या आप जानते हैं? ऑक्टोपस के तीन दिल होते हैं!",
+            "दो दिल गलफड़ों तक खून पहुँचाते हैं और तीसरा शरीर में।",
+            "शुक्र ग्रह पर उसका एक दिन उसके एक साल से भी लंबा होता है।",
+            "तितलियाँ अपने पैरों से स्वाद महसूस कर सकती हैं।",
+            "अंतरिक्ष में आवाज़ सामान्य तरीके से नहीं फैलती, क्योंकि वहाँ हवा जैसा माध्यम नहीं होता।",
+            "ऑक्टोपस के खून में कॉपर वाला हीमोसाइनिन होता है, इसलिए उसका रंग नीला दिखाई देता है।",
+            "इनमें से कौन-सा तथ्य आपको सबसे रोचक लगा? कमेंट में बताइए!",
+        ],
+    },
     "hanuman": {
         "title": "हनुमान जी को बजरंगबली क्यों कहा जाता है? #Shorts",
         "slides": [
@@ -70,14 +82,13 @@ TOPICS = {
 
 
 def get_topic(name, run_number=0):
-    if name not in TOPICS:  # "auto": take the next topic on every run
+    if name not in TOPICS:
         name = list(TOPICS)[run_number % len(TOPICS)]
     topic = TOPICS[name]
     return {
         "id": name,
         "title": topic["title"],
         "slides": topic["slides"] + [OUTRO],
-        "description": " ".join(topic["slides"])
-        + "\n\n#HindiStories #Shorts",
-        "tags": ["Hindi Stories", "Hindi Mythology", "History in Hindi", "Shorts"],
+        "description": " ".join(topic["slides"]) + "\n\n#AmazingFacts #HindiFacts #Shorts",
+        "tags": ["Amazing Facts", "Hindi Facts", "GK", "Knowledge Reels", "Shorts"],
     }
