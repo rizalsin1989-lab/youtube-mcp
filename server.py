@@ -60,20 +60,26 @@ def make_slides():
         img.save(f"{OUT}/slide_{i:02d}.png")
 
 def make_video():
-    subprocess.run([
-        "ffmpeg", "-y", "-framerate", "1/5",
-        "-i", f"{OUT}/slide_%02d.png",
-        "-c:v", "libx264", "-pix_fmt", "yuv420p",
-        "-vf", "scale=1080:1920",
-        f"{OUT}/silent.mp4"
-    ], check=True)
+    voice = f"{OUT}/voice.mp3"
+    total = float(subprocess.check_output([
+        "ffprobe", "-v", "error", "-show_entries", "format=duration",
+        "-of", "csv=p=0", voice
+    ]))
+
+    # Each slide stays on screen in proportion to its text length.
+    chars = sum(len(text) for text in slides)
+    with open(f"{OUT}/slides.txt", "w") as f:
+        for i, text in enumerate(slides):
+            f.write(f"file 'slide_{i:02d}.png'\n")
+            f.write(f"duration {total * len(text) / chars:.3f}\n")
+        f.write(f"file 'slide_{len(slides) - 1:02d}.png'\n")
 
     subprocess.run([
-        "ffmpeg", "-y", "-i", f"{OUT}/silent.mp4",
-        "-i", f"{OUT}/voice.mp3",
-        "-map", "0:v:0", "-map", "1:a:0",
-        "-c:v", "copy", "-c:a", "aac",
-        "-shortest", "-movflags", "+faststart",
+        "ffmpeg", "-y", "-f", "concat", "-i", f"{OUT}/slides.txt",
+        "-i", voice,
+        "-vf", "fps=30,format=yuv420p",
+        "-c:v", "libx264", "-c:a", "aac",
+        "-t", f"{total:.3f}", "-movflags", "+faststart",
         f"{OUT}/hanuman_katha_short.mp4"
     ], check=True)
 
