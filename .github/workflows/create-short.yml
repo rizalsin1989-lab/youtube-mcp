@@ -2,12 +2,14 @@ name: "1. Make Cinematic Short for Review"
 
 # Manual only. This workflow renders a preview artifact and NEVER uploads.
 on:
+  push:
+    branches: [preview/octopus-30s]
   workflow_dispatch:
     inputs:
       topic:
         description: "Choose the episode to generate"
         type: choice
-        options: [channel_tunnel_ep2, facts, auto, hanuman, ganesh, eklavya, neelkanth, ashoka, chanakya]
+        options: [octopus_30, channel_tunnel_ep2, facts, auto, hanuman, ganesh, eklavya, neelkanth, ashoka, chanakya]
         default: channel_tunnel_ep2
       voice:
         description: "Hindi narration voice"
@@ -34,6 +36,7 @@ jobs:
       - name: Install Python dependencies
         run: pip install pillow edge-tts
       - name: Download freely licensed archival Eurostar tunnel footage
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.topic == 'channel_tunnel_ep2' }}
         run: |
           mkdir -p assets
           curl --fail --location --retry 3 \
@@ -42,10 +45,13 @@ jobs:
           test -s assets/eurostar_tunnel.ogv
       - name: Generate cinematic review video
         env:
-          TOPIC: ${{ inputs.topic }}
-          VOICE: ${{ inputs.voice }}
+          TOPIC: ${{ inputs.topic || 'octopus_30' }}
+          VOICE: ${{ inputs.voice || 'female' }}
         run: python server.py
       - name: Run technical quality checks
+        env:
+          EXPECTED_DURATION_SECONDS: '30'
+          DURATION_TOLERANCE_SECONDS: '5'
         run: python qc_video.py
       - name: Save MP4 and review metadata
         uses: actions/upload-artifact@v4
