@@ -1,6 +1,6 @@
 name: "1. Make Cinematic Short for Review"
 
-# Manual only. Creates an MP4 artifact for review. Never uploads to YouTube.
+# Manual only. This workflow renders a preview artifact and NEVER uploads.
 on:
   workflow_dispatch:
     inputs:
@@ -21,7 +21,7 @@ permissions:
 jobs:
   make:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,10 +45,12 @@ jobs:
           TOPIC: ${{ inputs.topic }}
           VOICE: ${{ inputs.voice }}
         run: python server.py
-      - name: Save MP4 for review
+      - name: Run technical quality checks
+        run: python qc_video.py
+      - name: Save MP4 and review metadata
         uses: actions/upload-artifact@v4
         with:
-          name: Knowledge-Reels-Cinematic-Review
+          name: review-video
           path: output/
           if-no-files-found: error
           retention-days: 7
