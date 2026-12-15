@@ -33,6 +33,13 @@ jobs:
           sudo apt-get install -y ffmpeg fonts-noto-core
       - name: Install Python dependencies
         run: pip install pillow edge-tts
+      - name: Download freely licensed archival Eurostar tunnel footage
+        run: |
+          mkdir -p assets
+          curl --fail --location --retry 3 \
+            "https://commons.wikimedia.org/wiki/Special:Redirect/file/Tunnel_sous_la_Manche_Eurostar_01.ogv" \
+            --output assets/eurostar_tunnel.ogv
+          test -s assets/eurostar_tunnel.ogv
       - name: Generate cinematic review video
         env:
           TOPIC: ${{ inputs.topic }}
