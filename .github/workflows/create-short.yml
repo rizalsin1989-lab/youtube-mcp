@@ -49,9 +49,6 @@ jobs:
           VOICE: ${{ inputs.voice || 'female' }}
         run: python server.py
       - name: Run technical quality checks
-        env:
-          EXPECTED_DURATION_SECONDS: '30'
-          DURATION_TOLERANCE_SECONDS: '5'
         run: python qc_video.py
       - name: Save MP4 and review metadata
         uses: actions/upload-artifact@v4
