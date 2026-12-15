@@ -164,7 +164,7 @@ async def main():
             "ffmpeg", "-y", "-loop", "1", "-framerate", "30", "-i", image,
             "-i", audio, "-i", sfx, "-vf", video_filter,
             "-filter_complex",
-            f"[1:a]volume=0.22[sfx];[0:a]afade=t=in:st=0:d=0.12,afade=t=out:st={max(0.1, seconds-0.20):.3f}:d=0.18[voice];[voice][sfx]amix=inputs=2:duration=first:dropout_transition=0:weights=1 0.30[a]",
+            f"[2:a]volume=0.22[sfx];[1:a]afade=t=in:st=0:d=0.12,afade=t=out:st={max(0.1, seconds-0.20):.3f}:d=0.18[voice];[voice][sfx]amix=inputs=2:duration=first:dropout_transition=0:weights=1 0.30[a]",
             "-map", "0:v:0", "-map", "[a]",
             "-t", f"{seconds:.3f}", "-r", "30",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
