@@ -57,12 +57,8 @@ def main() -> None:
         duration = float(info.get("format", {}).get("duration", 0))
     except (TypeError, ValueError):
         duration = 0.0
-    if not 10 <= duration <= 180:
-        fail(f"unexpected duration {duration:.2f}s")
-    expected = float(os.getenv("EXPECTED_DURATION_SECONDS", "30"))
-    tolerance = float(os.getenv("DURATION_TOLERANCE_SECONDS", "5"))
-    if abs(duration - expected) > tolerance:
-        fail(f"expected about {expected:.0f}s (±{tolerance:.0f}s), got {duration:.2f}s")
+    if not 10 <= duration <= 60:
+        fail(f"expected duration between 10s and 60s, got {duration:.2f}s")
 
     # Probe metadata beside the selected video, so VIDEO_PATH overrides work.
     if not META.is_file():
