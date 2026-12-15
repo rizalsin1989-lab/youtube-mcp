@@ -1,15 +1,18 @@
 name: "2. Upload Approved Short"
 
-# Manual only. Uploads exactly the video that was reviewed.
+# Separate manual workflow. Run ONLY after the user has watched and approved
+# the exact review artifact. This workflow is never scheduled or auto-triggered.
 on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "Run number from the URL of the reviewed video (.../actions/runs/NUMBER)"
+        description: "GitHub workflow run ID of the reviewed video (not the run number)"
         required: true
+        type: string
       approve:
-        description: "Type YES after watching the video"
+        description: "Type YES only after watching and explicitly approving this exact video"
         required: true
+        type: string
       privacy:
         description: "YouTube visibility"
         type: choice
@@ -32,20 +35,24 @@ jobs:
           python-version: "3.11"
       - name: Install Python dependencies
         run: pip install google-auth google-api-python-client requests
-      - name: Get the reviewed video
+      - name: Download the exact reviewed artifact
         uses: actions/download-artifact@v4
         with:
           name: review-video
           path: output
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
+      - name: Verify reviewed video and metadata exist
+        run: |
+          test -s output/short.mp4
+          test -s output/meta.json
       - name: Check YouTube login
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
         run: python oauth_check.py
-      - name: Upload to YouTube
+      - name: Upload only after explicit approval
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
