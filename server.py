@@ -101,6 +101,41 @@ def make_cinematic_frame(text, index, total, path, title):
     img.save(path, quality=95)
 
 
+def render_train_footage_clip(source, audio, sfx, output, seconds):
+    """Use the freely licensed archival Eurostar tunnel clip with a cinematic vertical treatment."""
+    fade_out = max(0.4, seconds - 0.35)
+    graph = (
+        "[0:v]fps=30,split=2[bg][fg];"
+        "[bg]scale=1080:1920:force_original_aspect_ratio=increase,"
+        "crop=1080:1920,boxblur=24:8,eq=brightness=-0.12:saturation=1.22[bg2];"
+        "[fg]scale=1000:750:force_original_aspect_ratio=decrease,setsar=1[fg2];"
+        "[bg2][fg2]overlay=(W-w)/2:(H-h)/2,"
+        "eq=contrast=1.16:saturation=1.20,vignette=PI/5,"
+        "drawbox=x=0:y=0:w=iw:h=170:color=black@0.58:t=fill,"
+        "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
+        "text='EUROSTAR  |  CHANNEL TUNNEL':fontcolor=white:fontsize=34:"
+        "x=(w-text_w)/2:y=66,"
+        "drawbox=x=0:y=ih-210:w=iw:h=210:color=black@0.58:t=fill,"
+        "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
+        "text='ARCHIVAL FOOTAGE  •  ILLUSTRATIVE CONTEXT':"
+        "fontcolor=white:fontsize=24:x=(w-text_w)/2:y=h-132,"
+        f"fade=t=in:st=0:d=0.30,fade=t=out:st={fade_out:.3f}:d=0.35,"
+        "format=yuv420p[v];"
+        f"[2:a]volume=0.22[sfx];[1:a]afade=t=in:st=0:d=0.12,"
+        f"afade=t=out:st={max(0.1, seconds-0.20):.3f}:d=0.18[voice];"
+        "[voice][sfx]amix=inputs=2:duration=first:dropout_transition=0:"
+        "weights=1 0.30[a]"
+    )
+    subprocess.run([
+        "ffmpeg", "-y", "-stream_loop", "-1", "-i", source,
+        "-i", audio, "-i", sfx, "-filter_complex", graph,
+        "-map", "[v]", "-map", "[a]", "-t", f"{seconds:.3f}",
+        "-r", "30", "-c:v", "libx264", "-preset", "veryfast",
+        "-crf", "20", "-c:a", "aac", "-b:a", "192k",
+        "-ar", "48000", "-ac", "2", "-shortest", output
+    ], check=True)
+
+
 def duration(path):
     return float(subprocess.check_output([
         "ffprobe", "-v", "error", "-show_entries", "format=duration",
@@ -147,6 +182,13 @@ async def main():
         sfx = f"{WORK}/sfx_{i}.wav"
         sfx_kind = "rumble" if i in (1, 2) else ("metal" if i == 4 else "whoosh")
         create_scene_sfx(sfx, seconds, sfx_kind)
+
+        # Real archival Eurostar footage for the two railway-tunnel scenes.
+        stock_clip = "assets/eurostar_tunnel.ogv"
+        if i in (1, 2) and os.path.exists(stock_clip):
+            render_train_footage_clip(stock_clip, audio, sfx, clip, seconds)
+            clips.append(clip)
+            continue
 
         # Slow push-in camera motion gives each designed scene movement.
         fade_out = max(0.4, seconds - 0.35)
@@ -226,6 +268,15 @@ async def main():
 
     with open(f"{OUT}/meta.json", "w", encoding="utf-8") as handle:
         json.dump(topic, handle, ensure_ascii=False, indent=2)
+
+    with open(f"{OUT}/credits.txt", "w", encoding="utf-8") as handle:
+        handle.write(
+            "Archival tunnel footage: \"Tunnel sous la Manche Eurostar 01.ogv\" "
+            "by Clicsouris, Wikimedia Commons.\n"
+            "License: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0).\n"
+            "Source: https://commons.wikimedia.org/wiki/File:Tunnel_sous_la_Manche_Eurostar_01.ogv\n"
+            "The footage is archival/illustrative and is not a recording of the 2008 fire.\n"
+        )
 
     print("REVIEW VIDEO READY:", topic["id"], duration(final_video), "seconds")
     print("No YouTube upload is performed. Review the MP4 artifact before publishing.")
